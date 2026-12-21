@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InvoiceAI - Invoice Intelligence System</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <aside class="sidebar">
+        <h2>InvoiceAI</h2>
+        <p class="active">Dashboard</p>
+        <p>Upload Invoice</p>
+        <p>Verification</p>
+        <p>Invoice History</p>
+    </aside>
+
+    <main class="main">
+
+        <div class="header">
+            <h1>Invoice Dashboard</h1>
+            <p>Manage, extract and verify supplier invoices.</p>
+        </div>
+
+        <!-- UPLOAD SECTION -->
+
+        <div class="card">
+            <h2>Upload New Invoice</h2>
+            <p>Select a supplier invoice to begin processing.</p>
+
+            <div class="upload-box">
+                <h3>Upload Your Invoice</h3>
+                <p>Supported format: PDF (maximum 10 MB)</p>
+
+                <form action="/upload"
+                      method="POST"
+                      enctype="multipart/form-data">
+
+                    <input type="file"
+                           name="invoice"
+                           accept=".pdf,application/pdf"
+                           required>
+
+                    <button type="submit">Upload Invoice</button>
+                </form>
+            </div>
+
+            {% if message %}
+            <div class="message">
+                <h3>{{ message }}</h3>
+
+                {% if filename %}
+                <p>File: {{ filename }}</p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- VERIFICATION RESULT -->
+
+        {% if status %}
+        <div class="card">
+            <h2>Verification Result</h2>
+
+            {% if status == "Safe to Review" %}
+                <span class="status safe">{{ status }}</span>
+            {% elif status == "Duplicate" %}
+                <span class="status duplicate">{{ status }}</span>
+            {% else %}
+                <span class="status review">{{ status }}</span>
+            {% endif %}
+
+            <p>
+                <strong>Note:</strong>
+                This is an automated preliminary check.
+                Final payment approval requires human verification.
+            </p>
+
+            {% if issues %}
+            <div class="issues">
+                <h3>Issues Found</h3>
+                <ul>
+                    {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% else %}
+            <p>No validation issues found in the extracted fields.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- EXTRACTED INVOICE DETAILS -->
+
+        {% if invoice_data %}
+        <div class="card">
+            <h2>Extracted Invoice Details</h2>
+
+            <p><strong>Vendor:</strong> {{ invoice_data.vendor }}</p>
+            <p><strong>Invoice Number:</strong> {{ invoice_data.invoice_number }}</p>
+            <p><strong>Invoice Date:</strong> {{ invoice_data.invoice_date }}</p>
+            <p><strong>Due Date:</strong> {{ invoice_data.due_date }}</p>
+            <p><strong>Subtotal:</strong> ₹{{ invoice_data.subtotal }}</p>
+            <p><strong>GST:</strong> ₹{{ invoice_data.gst }}</p>
+            <p><strong>Total:</strong> ₹{{ invoice_data.total }}</p>
+        </div>
+        {% endif %}
+
+        <!-- EXTRACTED TEXT -->
+
+        {% if extracted_text %}
+        <div class="card">
+            <h2>Extracted Invoice Text</h2>
+            <pre>{{ extracted_text }}</pre>
+        </div>
+        {% endif %}
+
+        <!-- INVOICE HISTORY AND HUMAN REVIEW -->
+
+        <div class="card">
+            <h2>Invoice History</h2>
+            <p>Review invoices and record human verification decisions.</p>
+
+            {% if invoices %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Vendor</th>
+                            <th>Invoice Number</th>
+                            <th>Total</th>
+                            <th>Verification Status</th>
+                            <th>Human Review</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for invoice in invoices %}
+                        <tr>
+
+                            <td>{{ invoice.filename }}</td>
+
+                            <td>{{ invoice.vendor }}</td>
+
+                            <td>{{ invoice.invoice_number }}</td>
+
+                            <td>
+                                {% if invoice.total is not none %}
+                                    ₹{{ "%.2f"|format(invoice.total) }}
+                                {% else %}
+                                    Not available
+                                {% endif %}
+                            </td>
+
+                            <!-- AUTOMATED VERIFICATION STATUS -->
+
+                            <td>
+                                {% if invoice.status == "Safe to Review" %}
+                                    <span class="status safe">
+                                        {{ invoice.status }}
+                                    </span>
+
+                                {% elif invoice.status == "Duplicate" %}
+                                    <span class="status duplicate">
+                                        {{ invoice.status }}
+                                    </span>
+
+                                {% else %}
+                                    <span class="status review">
+                                        {{ invoice.status }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <!-- HUMAN REVIEW STATUS -->
+
+                            <td>
+                                {% if invoice.review_decision == "Accepted" %}
+                                    <span class="status safe">
+                                        Accepted
+                                    </span>
+
+                                {% elif invoice.review_decision == "Rejected" %}
+                                    <span class="status duplicate">
+                                        Rejected
+                                    </span>
+
+                                {% else %}
+                                    <span class="status review">
+                                        Pending
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <!-- REVIEW ACTION BUTTONS -->
+
+                            <td>
+                                {% if invoice.status != "Duplicate" %}
+
+                                    <form
+                                        action="{{ url_for('review_invoice', invoice_id=invoice.id) }}"
+                                        method="POST">
+
+                                        <button
+                                            type="submit"
+                                            name="decision"
+                                            value="Accepted">
+                                            Accept
+                                        </button>
+
+                                        <button
+                                            type="submit"
+                                            name="decision"
+                                            value="Rejected">
+                                            Reject
+                                        </button>
+
+                                    </form>
+
+                                {% else %}
+                                    Not available
+                                {% endif %}
+                            </td>
+
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% else %}
+                <p>No invoice records available yet. Upload your first invoice.</p>
+            {% endif %}
+
+        </div>
+
+    </main>
+
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
